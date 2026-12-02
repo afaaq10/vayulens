@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","compilerOptions":{"noEmit":false,"outDir":".compiled","rootDir":"src"},"include":["src/domain.ts","src/env.d.ts","src/lib/**/*.ts","src/services/parser.ts","src/services/air.ts"]}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.npm-cache/
+.compiled/
+test-results/
+.collection-backup/

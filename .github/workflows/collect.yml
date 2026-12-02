@@ -1,0 +1,66 @@
+name: Collect air quality
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: air-data-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    # Opt in after reviewing free-tier terms and source limits.
+    if: vars.ENABLE_DATA_COLLECTION == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Find previous collection artifact
+        id: previous
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const {data} = await github.rest.actions.listArtifactsForRepo({owner:context.repo.owner,repo:context.repo.repo,name:'air-data',per_page:100});
+            const artifact = data.artifacts.find(a => !a.expired && a.workflow_run?.head_branch === context.ref.replace('refs/heads/',''));
+            if (artifact) core.setOutput('run_id', artifact.workflow_run.id);
+      - uses: actions/download-artifact@v4
+        if: steps.previous.outputs.run_id != ''
+        with:
+          name: air-data
+          path: public/data
+          run-id: ${{ steps.previous.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - run: npm ci
+      - run: npm test
+      - name: Collect validated snapshots
+        id: collection
+        run: npm run collect
+        env:
+          DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
+          DATA_GOV_RESOURCE_ID: ${{ vars.DATA_GOV_RESOURCE_ID }}
+          DATA_GOV_TERMS_CONFIRMED: ${{ vars.DATA_GOV_TERMS_CONFIRMED }}
+          WAQI_TOKEN: ${{ secrets.WAQI_TOKEN }}
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.collection.outcome != 'skipped'
+        with:
+          name: air-data
+          path: public/data/*.json
+          retention-days: 7
+  publish:
+    if: vars.PUBLISH_SCHEDULED_DATA == 'true'
+    needs: collect
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      data_run_id: ${{ github.run_id }}

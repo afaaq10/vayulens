@@ -1,0 +1,21 @@
+{
+  "name": "vayulens",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters && node scripts/lint.mjs",
+    "compile:core": "tsc -p tsconfig.core.json",
+    "test": "npm run compile:core && node --test tests/*.test.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/build-pwa.mjs",
+    "preview": "vite preview",
+    "collect": "npm run compile:core && node scripts/collect.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
+    "check:build": "node --test tests/pwa.check.mjs"
+  },
+  "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": { "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "typescript": "~5.7.3", "vite": "^6.0.0" }
+}
