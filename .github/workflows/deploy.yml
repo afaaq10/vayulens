@@ -16,12 +16,9 @@ concurrency:
   group: github-pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,10 +32,10 @@ jobs:
           REQUESTED_RUN: ${{ inputs.data_run_id }}
         with:
           script: |
-            if (process.env.REQUESTED_RUN) { core.setOutput('run_id',process.env.REQUESTED_RUN); return; }
-            const {data} = await github.rest.actions.listArtifactsForRepo({owner:context.repo.owner,repo:context.repo.repo,name:'air-data',per_page:100});
-            const artifact = data.artifacts.find(a => !a.expired && a.workflow_run?.head_branch === context.ref.replace('refs/heads/',''));
-            if (artifact) core.setOutput('run_id',artifact.workflow_run.id);
+            if (process.env.REQUESTED_RUN) { core.setOutput('run_id', process.env.REQUESTED_RUN); return; }
+            const { data } = await github.rest.actions.listArtifactsForRepo({ owner: context.repo.owner, repo: context.repo.repo, name: 'air-data', per_page: 100 });
+            const artifact = data.artifacts.find(a => !a.expired && a.workflow_run?.head_branch === context.ref.replace('refs/heads/', ''));
+            if (artifact) core.setOutput('run_id', artifact.workflow_run.id);
       - uses: actions/download-artifact@v4
         if: steps.data.outputs.run_id != ''
         with:
@@ -60,5 +57,22 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-      - uses: actions/deploy-pages@v4
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
         id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait for artifact indexing
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 10
+      - name: Retry deploy to GitHub Pages
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
